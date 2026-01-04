@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Custom Talk Board</title>
+
+<style>
+:root {
+  --grid-padding: 8px;
+  --grid-gap: 8px;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background-color: #1e1e1e;
+  touch-action: manipulation;
+}
+
+.top-bar {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+}
+
+.settings-btn {
+  font-size: 26px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--grid-gap);
+  padding: var(--grid-padding);
+  padding-top: 60px;
+}
+
+/* BUTTON */
+.card {
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 18px rgba(0,0,0,0.4);
+  user-select: none;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.card:active {
+  transform: scale(1.05);
+  filter: brightness(0.95);
+}
+
+/* IMAGE AREA */
+.image-area {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.image-area img {
+  max-width: 90%;
+  max-height: 90%;
+  object-fit: contain;
+}
+
+/* TEXT AREA */
+.text-area {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  text-align: center;
+  padding: 4px;
+}
+
+/* SETTINGS MODAL */
+.modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+.modal-content {
+  background: white;
+  padding: 20px;
+  border-radius: 20px;
+  width: 95%;
+  max-width: 540px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+label {
+  font-weight: bold;
+  margin-top: 12px;
+  display: block;
+}
+
+input, button, select {
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+  font-size: 16px;
+}
+
+.small-btn {
+  margin-top: 12px;
+  background: #eee;
+}
+.delete-btn {
+  background: #f66;
+  color: white;
+}
+</style>
+</head>
+
+<body>
+
+<div class="top-bar">
+  <button class="settings-btn" onclick="openSettings()">⚙️</button>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<!-- SETTINGS -->
+<div class="modal" id="settings">
+  <div class="modal-content">
+    <h2>Settings</h2>
+
+    <label>Button Size</label>
+    <input type="range" min="1" max="4" step="1"
+           onchange="setButtonSize(this.value)">
+
+    <hr>
+
+    <div id="buttonSettings"></div>
+
+    <button class="small-btn" onclick="addButton()">➕ Add Button</button>
+    <button onclick="closeSettings()">Close</button>
+  </div>
+</div>
+
+<script>
+let buttons = JSON.parse(localStorage.getItem("buttons")) || [
+  { text: "Water", img: "", color: "#ffffff", textColor: "#000000", textSize: 24 },
+  { text: "Help", img: "", color: "#ffffff", textColor: "#000000", textSize: 24 }
+];
+
+const sizePresets = {
+  1: { padding: 16, gap: 16 },
+  2: { padding: 12, gap: 12 },
+  3: { padding: 8,  gap: 8  },
+  4: { padding: 4,  gap: 4  }
+};
+
+function speak(text) {
+  speechSynthesis.cancel();
+  const msg = new SpeechSynthesisUtterance(text);
+  msg.rate = 0.9;
+  speechSynthesis.speak(msg);
+}
+
+function render() {
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+
+  buttons.forEach((b, i) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.style.background = b.color;
+    card.onclick = () => speak(b.text);
+
+    const imageArea = document.createElement("div");
+    imageArea.className = "image-area";
+    if (b.img) {
+      const img = document.createElement("img");
+      img.src = b.img;
+      imageArea.appendChild(img);
+    }
+
+    const textArea = document.createElement("div");
+    textArea.className = "text-area";
+    textArea.innerText = b.text;
+    textArea.style.color = b.textColor;
+    textArea.style.fontSize = b.textSize + "px";
+
+    card.appendChild(imageArea);
+    card.appendChild(textArea);
+    grid.appendChild(card);
+  });
+
+  localStorage.setItem("buttons", JSON.stringify(buttons));
+}
+
+function openSettings() {
+  document.getElementById("settings").style.display = "flex";
+  const container = document.getElementById("buttonSettings");
+  container.innerHTML = "";
+
+  buttons.forEach((b, i) => {
+    container.innerHTML += `
+      <label>Button ${i + 1} Word</label>
+      <input value="${b.text}"
+        onchange="buttons[${i}].text=this.value; render()">
+
+      <label>Button ${i + 1} Image</label>
+      <input type="file" accept="image/*"
+        onchange="loadImage(event, ${i})">
+
+      <label>Button ${i + 1} Button Color</label>
+      <input type="color" value="${b.color}"
+        onchange="buttons[${i}].color=this.value; render()">
+
+      <label>Button ${i + 1} Text Color</label>
+      <input type="color" value="${b.textColor}"
+        onchange="buttons[${i}].textColor=this.value; render()">
+
+      <label>Button ${i + 1} Text Size</label>
+      <input type="range" min="16" max="40" step="1" value="${b.textSize}"
+        onchange="buttons[${i}].textSize=this.value; render()">
+
+      <button class="delete-btn" onclick="deleteButton(${i})">Delete Button</button>
+
+      <hr>
+    `;
+  });
+}
+
+function closeSettings() {
+  document.getElementById("settings").style.display = "none";
+}
+
+function loadImage(event, i) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    buttons[i].img = e.target.result;
+    render();
+  };
+  reader.readAsDataURL(event.target.files[0]);
+}
+
+function addButton() {
+  buttons.push({
+    text: "New",
+    img: "",
+    color: "#ffffff",
+    textColor: "#000000",
+    textSize: 24
+  });
+  render();
+  openSettings();
+}
+
+function deleteButton(index) {
+  if(confirm("Delete this button?")) {
+    buttons.splice(index,1);
+    render();
+    openSettings();
+  }
+}
+
+function setButtonSize(level) {
+  const size = sizePresets[level];
+  document.documentElement.style.setProperty("--grid-padding", size.padding + "px");
+  document.documentElement.style.setProperty("--grid-gap", size.gap + "px");
+  localStorage.setItem("buttonSize", level);
+}
+
+/* LOAD SAVED SIZE */
+const savedSize = localStorage.getItem("buttonSize") || 3;
+setButtonSize(savedSize);
+
+render();
+</script>
+
+</body>
+</html>
